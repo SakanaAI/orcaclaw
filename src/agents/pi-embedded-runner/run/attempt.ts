@@ -27,6 +27,7 @@ import {
   listChannelSupportedActions,
   resolveChannelMessageToolHints,
 } from "../../channel-tools.js";
+import { buildActiveContext, resolveActiveContextConfig } from "../../active-context/index.js";
 import { resolveOpenClawDocsPath } from "../../docs-path.js";
 import { isTimeoutError } from "../../failover-error.js";
 import { resolveModelAuthMode } from "../../model-auth.js";
@@ -397,7 +398,38 @@ export async function runEmbeddedAttempt(
       skillsPrompt,
       tools,
     });
-    const systemPromptOverride = createSystemPromptOverride(appendPrompt);
+    // --- Active Context injection (Orca cognitive architecture) ---
+    let finalAppendPrompt = appendPrompt;
+    const acEnabled =
+      !isSubagentSessionKey(params.sessionKey) &&
+      resolveActiveContextConfig(params.config, sessionAgentId).enabled;
+    if (acEnabled) {
+      try {
+        const acResult = await buildActiveContext({
+          agentId: sessionAgentId,
+          workspaceDir: effectiveWorkspace,
+          config: params.config!,
+          prompt: params.prompt,
+          senderName: params.senderName ?? undefined,
+          senderId: params.senderId ?? undefined,
+          channelId: params.currentChannelId ?? params.messageChannel ?? undefined,
+          platform: params.messageProvider ?? params.messageChannel ?? undefined,
+          currentSessionFile: params.sessionFile,
+          signal: runAbortController.signal,
+          agentDir: params.agentDir,
+        });
+        if (acResult.generated && acResult.text) {
+          finalAppendPrompt = `${appendPrompt}\n\n${acResult.text}`;
+          log.info("Active Context injected", {
+            chars: acResult.text.length,
+            durationMs: acResult.durationMs,
+          });
+        }
+      } catch (err) {
+        log.warn(`Active Context failed, proceeding without: ${err}`);
+      }
+    }
+    const systemPromptOverride = createSystemPromptOverride(finalAppendPrompt);
     const systemPromptText = systemPromptOverride();
 
     const sessionLock = await acquireSessionWriteLock({

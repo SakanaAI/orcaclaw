@@ -134,6 +134,10 @@ export type AgentDefaultsConfig = {
   compaction?: AgentCompactionConfig;
   /** Vector memory search configuration (per-agent overrides supported). */
   memorySearch?: MemorySearchConfig;
+  /** Active Context: pre-turn analysis for context-aware responses (Orca cognitive architecture). */
+  activeContext?: ActiveContextConfig;
+  /** Learning engine: Sleep & Learn for structured memory building (Orca cognitive architecture). */
+  learning?: LearningConfig;
   /** Default thinking level when no /think directive is present. */
   thinkingDefault?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
   /** Default verbose level when no /verbose directive is present. */
@@ -241,6 +245,52 @@ export type AgentDefaultsConfig = {
     /** Auto-prune sandbox containers. */
     prune?: SandboxPruneSettings;
   };
+};
+
+// ---------------------------------------------------------------------------
+// Orca Cognitive Architecture – Active Context
+// ---------------------------------------------------------------------------
+
+export type ActiveContextConfig = {
+  /** Enable/disable active context pre-turn analysis (default: false). */
+  enabled?: boolean;
+  /** Model for the recency summarizer sub-call (provider/model). */
+  recencyModel?: string;
+  /** Model for the world model analyzer sub-call (provider/model). */
+  analyzerModel?: string;
+  /** Max total time (ms) for both sub-calls combined (default: 30000). */
+  timeoutMs?: number;
+  /** How many days of recent transcripts to include (default: 3). */
+  recencyDays?: number;
+  /** Max tokens for the recency buffer (default: 50000). */
+  recencyMaxTokens?: number;
+  /** Max chars of memory content to include for analysis (default: 30000). */
+  memoryMaxChars?: number;
+  /** Language for analysis output (default: "en"). */
+  language?: "en" | "ja";
+};
+
+// ---------------------------------------------------------------------------
+// Orca Cognitive Architecture – Learning Engine
+// ---------------------------------------------------------------------------
+
+export type LearningConfig = {
+  /** Enable/disable the learning engine (default: false). */
+  enabled?: boolean;
+  /** Model for the learning sub-agent (provider/model). Defaults to a capable model. */
+  model?: string;
+  /** Model for situation.md generation (provider/model). Defaults to learning model. */
+  situationModel?: string;
+  /** Max thinking tokens for the learning sub-agent (default: 64000). */
+  maxThinkingTokens?: number;
+  /** Max episodes to process per learning run (default: 50). */
+  maxEpisodes?: number;
+  /** Lines per snapshot chunk (default: 1000). */
+  chunkSize?: number;
+  /** Overlap lines between chunks (default: 200). */
+  chunkOverlap?: number;
+  /** Language for learning prompts (default: "ja"). */
+  language?: "en" | "ja";
 };
 
 export type AgentCompactionMode = "default" | "safeguard";

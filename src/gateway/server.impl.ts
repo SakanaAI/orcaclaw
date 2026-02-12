@@ -28,6 +28,7 @@ import {
 import { isDiagnosticsEnabled } from "../infra/diagnostic-events.js";
 import { logAcceptedEnvOption } from "../infra/env.js";
 import { createExecApprovalForwarder } from "../infra/exec-approval-forwarder.js";
+import { triggerLearningIfNeeded } from "../experience/learning-trigger.js";
 import { onHeartbeatEvent } from "../infra/heartbeat-events.js";
 import { startHeartbeatRunner } from "../infra/heartbeat-runner.js";
 import { getMachineDisplayName } from "../infra/machine-name.js";
@@ -457,6 +458,19 @@ export async function startGatewayServer(
     broadcast("heartbeat", evt, { dropIfSlow: true });
   });
 
+  // Orca: trigger Sleep & Learn after successful heartbeats
+  const learningUnsub = onHeartbeatEvent((evt) => {
+    if (evt.status === "sent" || evt.status === "ok-token") {
+      void triggerLearningIfNeeded({
+        agentId: defaultAgentId,
+        workspaceDir: defaultWorkspaceDir,
+        cfg: cfgAtStart,
+      }).catch(() => {
+        /* silent — learning trigger failures should not crash the gateway */
+      });
+    }
+  });
+
   let heartbeatRunner = startHeartbeatRunner({ cfg: cfgAtStart });
 
   void cron.start().catch((err) => logCron.error(`failed to start: ${String(err)}`));
@@ -632,6 +646,7 @@ export async function startGatewayServer(
         skillsRefreshTimer = null;
       }
       skillsChangeUnsub();
+      learningUnsub();
       await close(opts);
     },
   };
